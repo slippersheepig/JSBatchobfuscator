@@ -9,9 +9,10 @@
     // Label definitions (e.g. ":start") are matched literally by cmd.exe without variable expansion.
     const LABEL_LINE_PATTERN = /^[ \t]*:[^:\s]/;
 
-    // Preserve cmd.exe percent constructs (%% escapes, %~dp0 modifiers, %0-%9/%*, %VAR%, or stray % to EOL)
-    // while matching individual ASCII alphanumeric characters outside those tokens for substitution.
-    const BATCH_TOKEN_PATTERN = /%%|%(?:~[fdpnxsatz]*(?:\$[^:\r\n]+:)?[0-9]|[0-9*]|[^%\r\n]+%|[^\r\n]*)|[0-9a-zA-Z]/gi;
+    // Preserve cmd.exe percent constructs (%% escapes and for-loop variables, %~dp0 modifiers,
+    // %0-%9/%*, %VAR%, or stray % to EOL) while matching individual ASCII alphanumeric
+    // characters outside those tokens for substitution.
+    const BATCH_TOKEN_PATTERN = /%%~?[fdpnxsatz]*[a-z]|%%|%(?:~[fdpnxsatz]*(?:\$[^:\r\n]+:)?[0-9]|[0-9*]|[^%\r\n]+%|[^\r\n]*)|[0-9a-zA-Z]/gi;
 
     function shuffle(items) {
         const result = items.slice();
@@ -94,9 +95,12 @@
         }
     }
 
+    function toCRLF(text) {
+        return text.replace(/\r?\n/g, '\r\n');
+    }
+
     function downloadBatchFile(content) {
-        const crlfContent = content.replace(/\r?\n/g, '\r\n');
-        const blob = new Blob([crlfContent], { type: 'text/plain;charset=utf-8' });
+        const blob = new Blob([toCRLF(content)], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -194,7 +198,8 @@
                     return;
                 }
                 try {
-                    await copyText(output.value, output);
+                    // cmd.exe mis-parses labels in LF-only batch files, so keep the clipboard in CRLF.
+                    await copyText(toCRLF(output.value), output);
                     resetCopyLabel();
                     copyBtn.textContent = 'Copied!';
                     copyBtn.classList.add('btn-success');
